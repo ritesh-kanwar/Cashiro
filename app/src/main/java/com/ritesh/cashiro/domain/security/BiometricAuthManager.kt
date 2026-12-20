@@ -1,8 +1,10 @@
 package com.ritesh.cashiro.domain.security
 
 import android.content.Context
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -19,13 +21,20 @@ import javax.inject.Singleton
 class BiometricAuthManager @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+        private val allowedAuthenticators: Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+        } else {
+            // BIOMETRIC_STRONG | DEVICE_CREDENTIAL is unsupported on API 28-29
+            BIOMETRIC_WEAK
+        
 
     /**
      * Check if biometric authentication can be used on this device
      */
     fun canAuthenticate(): BiometricCapability {
         val biometricManager = BiometricManager.from(context)
-        return when (biometricManager.canAuthenticate(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)) {
+        return when (biometricManager.canAuthenticate(allowedAuthenticators)) {
             BiometricManager.BIOMETRIC_SUCCESS ->
                 BiometricCapability.Available
 
@@ -80,12 +89,15 @@ class BiometricAuthManager @Inject constructor(
     ) {
         val executor = ContextCompat.getMainExecutor(context)
 
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+        val builder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
             .setDescription(description)
-            .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
-            .build()
+            .setAllowedAuthenticators(allowedAuthenticators)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            builder.setNegativeButtonText("Cancel")
+        }
+        val promptInfo = builder.build()
 
         val biometricPrompt = BiometricPrompt(activity, executor,
             object : BiometricPrompt.AuthenticationCallback() {
