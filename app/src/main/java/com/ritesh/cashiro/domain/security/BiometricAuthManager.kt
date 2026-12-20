@@ -21,13 +21,15 @@ import javax.inject.Singleton
 class BiometricAuthManager @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-        private val allowedAuthenticators: Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            BIOMETRIC_STRONG or DEVICE_CREDENTIAL
-        } else {
+    private val biometricOnlyApi = Build.VERSION.SDK_INT in 28..29
+
+    private val allowedAuthenticators: Int =
+        if (biometricOnlyApi) {
             // BIOMETRIC_STRONG | DEVICE_CREDENTIAL is unsupported on API 28-29
             BIOMETRIC_WEAK
-        
+        } else {
+            BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+        }
 
     /**
      * Check if biometric authentication can be used on this device
@@ -94,7 +96,7 @@ class BiometricAuthManager @Inject constructor(
             .setSubtitle(subtitle)
             .setDescription(description)
             .setAllowedAuthenticators(allowedAuthenticators)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        if (biometricOnlyApi) {
             builder.setNegativeButtonText("Cancel")
         }
         val promptInfo = builder.build()
